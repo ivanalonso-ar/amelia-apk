@@ -1,0 +1,2046 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Super Amelia Bros</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; touch-action: none; }
+  html {
+    width: 100%; height: 100%;
+    background: #000;
+  }
+  body {
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    background: #000;
+    display: flex;
+    flex-direction: column;
+    font-family: 'Press Start 2P', monospace;
+  }
+
+  /* ===== DESKTOP layout ===== */
+  #game-root {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    height: 100%;
+  }
+  #hud {
+    width: 100%;
+    background: #000;
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    color: #fff;
+    font-size: clamp(6px, 2vw, 10px);
+    padding: 4px 6px 3px;
+    letter-spacing: 1px;
+    flex-shrink: 0;
+  }
+  #hud .hud-item { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  #hud .hud-label { color: #fff; font-size: clamp(5px, 1.6vw, 9px); }
+  #hud .hud-val   { color: #fff; font-size: clamp(6px, 2vw, 11px); }
+
+  #canvas-wrap {
+    position: relative;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+
+  /* Controls bar - desktop only */
+  #controls-bar {
+    background: #000;
+    font-size: 7px;
+    color: #aaa;
+    padding: 4px 0;
+    letter-spacing: 0.5px;
+    text-align: center;
+    width: 100%;
+    flex-shrink: 0;
+  }
+
+  /* Overlay */
+  #overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.85);
+    gap: 10px;
+    z-index: 10;
+  }
+  #overlay h1 {
+    font-size: clamp(10px, 3.5vw, 18px);
+    color: #fff;
+    text-shadow: 3px 3px 0 #c0392b;
+    letter-spacing: 2px;
+    text-align: center;
+    line-height: 1.6;
+  }
+  #overlay .sub  { font-size: clamp(5px, 1.6vw, 8px); color: #ffcc00; letter-spacing: 1px; text-align: center; }
+  #overlay .sub2 { font-size: clamp(5px, 1.6vw, 8px); color: #fff; letter-spacing: 1px; text-align: center; }
+  .blink { animation: blink 0.8s step-end infinite; color: #fff; font-size: clamp(6px, 1.8vw, 10px); text-align: center; }
+  @keyframes blink { 0%,100%{opacity:1}50%{opacity:0} }
+  #save-note { font-size: clamp(5px, 1.3vw, 7px); color: #aaa; text-align: center; max-width: 90%; }
+
+  /* Se activa via JS cuando detecta touch */
+  body.is-touch .mobile-start-btn { display: block; }
+
+  /* Botones táctiles */
+  .dpad-btn {
+    background: rgba(255,255,255,0.12);
+    border: 3px solid rgba(255,255,255,0.35);
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 30px;
+    color: #fff;
+    width: 72px; height: 72px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.05s, transform 0.05s;
+    user-select: none;
+  }
+  .dpad-btn:active, .dpad-btn.pressed {
+    background: #ff3fa4;
+    border-color: #ff88cc;
+    transform: scale(0.90);
+  }
+  .action-btn {
+    background: rgba(30,80,180,0.7);
+    border: 3px solid #4488ff;
+    border-radius: 50%;
+    width: 84px; height: 84px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    font-family: 'Press Start 2P', monospace;
+    color: #fff;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.05s, transform 0.05s;
+    text-align: center;
+    line-height: 1.3;
+    user-select: none;
+  }
+  .action-btn:active, .action-btn.pressed {
+    background: #4488ff;
+    border-color: #88ccff;
+    transform: scale(0.90);
+  }
+
+  /* ===== BASE (desktop) ===== */
+  #touch-controls { display: none; }
+  #hud-mobile     { display: none; }
+  #center-col {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+  }
+  #left-btns      { display: none; }
+  #dpad-wrap      { display: none; }
+  #controls-bar {
+    background: #000; font-size: 7px; color: #aaa;
+    padding: 4px 0; letter-spacing: 0.5px;
+    text-align: center; width: 100%; flex-shrink: 0;
+  }
+
+  /* Mobile start button - oculto por defecto, visible en touch */
+  .mobile-start-btn {
+    display: none;
+    margin-top: 6px;
+    background: #ff3fa4;
+    border: none;
+    border-radius: 8px;
+    padding: 12px 26px;
+    color: #fff;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body.is-touch .mobile-start-btn { display: block; }
+
+  /* ===== MOBILE: activado por JS con clase is-mobile ===== */
+  body.is-mobile #controls-bar  { display: none; }
+  body.is-mobile #hud           { display: none !important; }
+  body.is-mobile #hud-mobile    { display: flex !important; }
+
+  body.is-mobile #game-root {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    width: 100vw;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  body.is-mobile #left-btns {
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.6);
+    padding: 12px 8px;
+    flex-shrink: 0;
+    width: 105px;
+  }
+
+  body.is-mobile #center-col {
+    display: flex !important;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+  }
+
+  body.is-mobile #hud-mobile {
+    width: 100%;
+    background: #000;
+    justify-content: space-around;
+    align-items: center;
+    padding: 2px 4px;
+    flex-shrink: 0;
+  }
+  body.is-mobile #hud-mobile .hud-item  { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+  body.is-mobile #hud-mobile .hud-label { color: #fff; font-size: 6px; }
+  body.is-mobile #hud-mobile .hud-val   { color: #fff; font-size: 8px; }
+
+  body.is-mobile #canvas-wrap {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  body.is-mobile #dpad-wrap {
+    display: flex !important;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    background: rgba(0,0,0,0.6);
+    padding: 12px 8px;
+    flex-shrink: 0;
+    width: 180px;
+  }
+
+  /* ===== PORTRAIT: pedir que giren ===== */
+  #rotate-msg {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: #000;
+    z-index: 9999;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    color: #fff;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 11px;
+    text-align: center;
+    padding: 20px;
+  }
+  #rotate-msg .rotate-icon { font-size: 48px; animation: rotatespin 2s linear infinite; }
+  @keyframes rotatespin { 0%{transform:rotate(0deg)} 100%{transform:rotate(360deg)} }
+  body.is-mobile.is-portrait #rotate-msg { display: flex; }
+</style>
+</head>
+<body>
+<div id="rotate-msg">
+  <div class="rotate-icon">📱</div>
+  <div>GIRÁ EL CELU</div>
+  <div style="font-size:8px;color:#aaa;margin-top:4px">El juego es horizontal</div>
+</div>
+
+<div id="game-root">
+
+  <!-- Izquierda: SALTO (mobile landscape) -->
+  <div id="left-btns">
+    <button id="btn-jump" class="action-btn">SALTO</button>
+  </div>
+
+  <!-- Centro: HUD + canvas -->
+  <div id="center-col">
+    <!-- HUD desktop -->
+    <div id="hud">
+      <div class="hud-item"><span class="hud-label">AMELIA</span><span class="hud-val" id="h-score">000000</span></div>
+      <div class="hud-item"><span class="hud-label">★</span><span class="hud-val" id="h-coins">x00</span></div>
+      <div class="hud-item"><span class="hud-label">MUNDO</span><span class="hud-val" id="h-world">1-1</span></div>
+      <div class="hud-item"><span class="hud-label">TIEMPO</span><span class="hud-val" id="h-time">400</span></div>
+      <div class="hud-item"><span class="hud-label">VIDAS</span><span class="hud-val" id="h-lives">x03</span></div>
+    </div>
+    <!-- HUD mobile (más compacto) -->
+    <div id="hud-mobile">
+      <div class="hud-item"><span class="hud-label">AMELIA</span><span class="hud-val" id="m-score">000000</span></div>
+      <div class="hud-item"><span class="hud-label">★</span><span class="hud-val" id="m-coins">x00</span></div>
+      <div class="hud-item"><span class="hud-label">MUNDO</span><span class="hud-val" id="m-world">1-1</span></div>
+      <div class="hud-item"><span class="hud-label">TIEMPO</span><span class="hud-val" id="m-time">400</span></div>
+      <div class="hud-item"><span class="hud-label">VIDAS</span><span class="hud-val" id="m-lives">x03</span></div>
+    </div>
+
+    <div id="canvas-wrap">
+      <canvas id="gc" width="760" height="400"></canvas>
+      <div id="overlay">
+        <h1>SUPER<br>AMELIA BROS</h1>
+        <div class="sub">★ K-POP EDITION ★</div>
+        <div class="sub2">PAPÁ Y MAMÁ TE AMAN ♥</div>
+        <div class="sub" style="font-size:7px;color:#aaa">10 MUNDOS · ENEMIGOS · CRISTALES</div>
+        <div class="blink" id="start-hint">- PRESIONA ENTER -</div>
+        <button class="mobile-start-btn" id="mobile-start-btn" onclick="mobileStartGame()">▶ JUGAR</button>
+        <div id="save-note"></div>
+      </div>
+    </div>
+
+    <div id="controls-bar">← → MOVERSE &nbsp;|&nbsp; ESPACIO SALTAR &nbsp;|&nbsp; ENTER JUGAR &nbsp;|&nbsp; N NUEVA PARTIDA</div>
+  </div>
+
+  <!-- Derecha: flechas (mobile landscape) -->
+  <div id="dpad-wrap">
+    <div id="btn-left"  class="dpad-btn">◀</div>
+    <div id="btn-right" class="dpad-btn">▶</div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+"use strict";
+
+// Detectar touch device y activar botones mobile
+const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+if(isTouch){
+  document.body.classList.add('is-touch');
+  document.body.classList.add('is-mobile');
+}
+
+// Fix real viewport height (elimina barra URL de Chrome Android)
+function setVH(){
+  const h = window.innerHeight;
+  document.documentElement.style.setProperty('--vh', h + 'px');
+  document.getElementById('game-root').style.height = h + 'px';
+  document.body.style.height = h + 'px';
+}
+setVH();
+window.addEventListener('resize', setVH);
+
+// Ocultar URL bar en Chrome Android: scroll trick
+if(isTouch){
+  document.body.style.minHeight = (screen.height + 1) + 'px';
+  setTimeout(()=>{
+    window.scrollTo(0, 1);
+    document.body.style.minHeight = '';
+    setVH();
+  }, 300);
+}
+
+// Pedir fullscreen al iniciar (oculta URL bar definitivamente)
+function requestFullscreen(){
+  const el = document.documentElement;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen;
+  if(req) req.call(el).catch(()=>{});
+}
+
+// Portrait/landscape detection para mostrar mensaje de rotación
+function checkOrientation(){
+  if(!isTouch) return;
+  const isPortrait = window.innerHeight > window.innerWidth;
+  document.body.classList.toggle('is-portrait', isPortrait);
+  document.body.classList.toggle('is-landscape', !isPortrait);
+}
+checkOrientation();
+window.addEventListener('resize', checkOrientation);
+
+const canvas = document.getElementById('gc');
+const ctx = canvas.getContext('2d');
+const W = 760, H = 400;
+const TILE = 32;
+const COLS = Math.ceil(W / TILE);
+
+const hudScore = document.getElementById('h-score');
+const hudCoins = document.getElementById('h-coins');
+const hudWorld = document.getElementById('h-world');
+const hudTime  = document.getElementById('h-time');
+const hudLives = document.getElementById('h-lives');
+const overlay  = document.getElementById('overlay');
+const saveNote = document.getElementById('save-note');
+const SAVE_KEY = 'amelia_mario_save_v2';
+
+// HUD mobile (duplicado para landscape)
+const mScore = document.getElementById('m-score');
+const mCoins = document.getElementById('m-coins');
+const mWorld = document.getElementById('m-world');
+const mTime  = document.getElementById('m-time');
+const mLives = document.getElementById('m-lives');
+function syncMobileHud(){
+  if(mScore) mScore.textContent = hudScore.textContent;
+  if(mCoins) mCoins.textContent = hudCoins.textContent;
+  if(mWorld) mWorld.textContent = hudWorld.textContent;
+  if(mTime)  mTime.textContent  = hudTime.textContent;
+  if(mLives) mLives.textContent = hudLives.textContent;
+}
+// Parchear los elementos HUD para que actualicen ambos
+const _hudProxy = (el, mel) => new Proxy({}, {
+  set(t,p,v){ if(p==='textContent'){ el.textContent=v; if(mel) mel.textContent=v; } return true; },
+  get(t,p){ return p==='textContent' ? el.textContent : el[p]; }
+});
+
+// ---- AUDIO ENGINE (Web Audio API chiptune) ----
+let audioCtx = null;
+
+function getAudio() {
+  if (!audioCtx) {
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){}
+  }
+  return audioCtx;
+}
+
+function playTone(freq, type, duration, vol=0.18, delay=0) {
+  const ac = getAudio(); if(!ac) return;
+  try {
+    const o = ac.createOscillator();
+    const g = ac.createGain();
+    o.connect(g); g.connect(ac.destination);
+    o.type = type;
+    o.frequency.setValueAtTime(freq, ac.currentTime + delay);
+    g.gain.setValueAtTime(vol, ac.currentTime + delay);
+    g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + delay + duration);
+    o.start(ac.currentTime + delay);
+    o.stop(ac.currentTime + delay + duration + 0.01);
+  } catch(e){}
+}
+
+function sfxJump()  { playTone(420,'square',0.12,0.2); playTone(560,'square',0.08,0.15,0.06); }
+function sfxCoin()  { playTone(988,'square',0.05,0.2); playTone(1319,'square',0.1,0.2,0.05); }
+function sfxStomp() { playTone(160,'square',0.15,0.25); playTone(80,'square',0.1,0.2,0.08); }
+function sfxDie()   { [494,370,247].forEach((f,i)=>playTone(f,'square',0.15,0.2,i*0.12)); }
+function sfxBlock() { playTone(380,'square',0.08,0.2); }
+function sfxClear() { [523,659,784,1047].forEach((f,i)=>playTone(f,'square',0.18,0.2,i*0.1)); }
+function sfxFlagpole() {
+  const notes=[659,784,880,988,1047,784,988,1047];
+  notes.forEach((f,i)=>playTone(f,'square',0.14,0.2,i*0.1));
+}
+
+// ---- LEVEL GENERATOR ----
+function makeLevel(n) {
+  const LW = COLS + 28 + (n-1)*7;
+  const platforms = [];
+  const qBlocks = [];
+  const coins = [];
+  const enemies = [];
+
+  // Ground: full width
+  for(let x=0;x<LW;x++){
+    platforms.push({x,y:0,type:'ground'});
+    platforms.push({x,y:-1,type:'ground'});
+  }
+
+  // Pits
+  const pits = [];
+  const pitCount = Math.min(2 + Math.floor(n/3), 5);
+  for(let i=0;i<pitCount;i++){
+    const start = 10 + i*12 + Math.floor(Math.random()*6);
+    const width = 2 + Math.floor(Math.random()*2);
+    pits.push({start, end:start+width});
+  }
+
+  const density = 0.12 + n*0.03;
+  const enemyChance = 0.04 + n*0.015;
+
+  let gapX = 4;
+  while(gapX < LW - 8) {
+    const len = 2 + Math.floor(Math.random()*3);
+    const h = 2 + Math.floor(Math.random()*(1+Math.floor(n/4)));
+    for(let i=0;i<len;i++){
+      if(gapX+i < LW-4){
+        const tp = Math.random()<0.4 ? 'brick' : 'platform';
+        platforms.push({x:gapX+i, y:h, type:tp});
+      }
+    }
+    if(Math.random()<0.6 && len>=2){
+      const qx = gapX + Math.floor(len/2);
+      qBlocks.push({x:qx, y:h+2, hit:false, coin:true, bump:0});
+    }
+    if(Math.random()<0.5){
+      for(let i=0;i<len && i<3;i++){
+        if(Math.random()<0.6) coins.push({x:gapX+i, y:h+1, col:true});
+      }
+    }
+    if(Math.random()<enemyChance*len){
+      enemies.push({
+        x:(gapX+0.5)*TILE, y:(h+1)*TILE, vx:-(0.8+n*0.1), vy:0,
+        onGround:false, alive:true, kind:'goomba', squish:0,
+        minX:(gapX+0.2)*TILE, maxX:(gapX+len-0.2)*TILE
+      });
+    }
+    gapX += len + 2 + Math.floor(Math.random()*3);
+  }
+
+  // Parkour sections
+  const parkourStart = Math.max(12, Math.floor(LW*0.35));
+  const parkour = [
+    {x:parkourStart+0,y:2,len:2},{x:parkourStart+3,y:3,len:2},
+    {x:parkourStart+6,y:4,len:2},{x:parkourStart+10,y:3,len:2},
+    {x:parkourStart+13,y:2,len:3},
+  ];
+  for(const s of parkour){
+    for(let i=0;i<s.len;i++) platforms.push({x:s.x+i, y:s.y, type:'brick'});
+    coins.push({x:s.x+Math.floor(s.len/2), y:s.y+1, col:true});
+  }
+
+  const parkour2Start = Math.max(parkourStart+20, Math.floor(LW*0.62));
+  const parkour2 = [
+    {x:parkour2Start+0,y:3,len:1},{x:parkour2Start+2,y:4,len:1},
+    {x:parkour2Start+4,y:5,len:1},{x:parkour2Start+7,y:4,len:2},
+    {x:parkour2Start+11,y:3,len:2},{x:parkour2Start+15,y:2,len:2},
+  ];
+  for(const s of parkour2){
+    for(let i=0;i<s.len;i++) platforms.push({x:s.x+i, y:s.y, type:'brick'});
+    coins.push({x:s.x, y:s.y+1, col:true});
+    if(Math.random()<0.55) qBlocks.push({x:s.x, y:s.y+2, hit:false, coin:true, bump:0});
+  }
+
+  // Ground coins
+  for(let x=2;x<LW-4;x++){
+    const inPit = pits.some(p=>x>=p.start && x<=p.end);
+    if(!inPit && Math.random()<density*0.4) coins.push({x, y:2, col:true});
+  }
+
+  // Ground enemies
+  for(let x=5;x<LW-6;x+=3){
+    const inPit = pits.some(p=>x>=p.start && x<=p.end);
+    if(inPit) continue;
+    if(Math.random()<enemyChance){
+      const k = Math.random()<0.4 ? 'koopa' : 'goomba';
+      enemies.push({
+        x:x*TILE, y:2*TILE, vx:-(0.7+n*0.08), vy:0,
+        onGround:false, alive:true, kind:k, squish:0,
+        minX:(x-2)*TILE, maxX:(x+2)*TILE
+      });
+    }
+  }
+
+  // Remove pits from ground
+  const pitSet = new Set();
+  for(const p of pits){
+    for(let x=p.start;x<=p.end;x++){
+      pitSet.add(`${x},0`); pitSet.add(`${x},-1`);
+    }
+  }
+  const carvedPlatforms = platforms.filter(t=>!pitSet.has(`${t.x},${t.y}`));
+
+  // Remove coins in solid tiles
+  const occupied = new Set();
+  for(const t of carvedPlatforms) occupied.add(`${t.x},${t.y}`);
+  for(const b of qBlocks) occupied.add(`${b.x},${b.y}`);
+  const cleanCoins = [];
+  const seenCoins = new Set();
+  for(const c of coins){
+    const key = `${c.x},${c.y}`;
+    if(occupied.has(key) || seenCoins.has(key)) continue;
+    seenCoins.add(key);
+    cleanCoins.push(c);
+  }
+
+  // Flagpole at end (classic Mario)
+  const flagpoleX = (LW-4)*TILE;
+  return {platforms:carvedPlatforms, qBlocks, coins:cleanCoins, enemies, flagpoleX, width:LW*TILE};
+}
+
+// ---- GAME STATE ----
+let state = 'title';
+let score=0, coinCount=0, lives=999, level=1;
+let timeLeft=400, timeInterval;
+let autosaveInterval;
+let levelCrystals=0, levelGoal=6;
+let camX=0;
+let player, platforms, qBlocks, coins, enemies, flagpoleX, mapWidth;
+let particles=[];
+let endParticles=[];
+let endingTimer=0;
+let savedLevelData=null;
+let saveCache=loadSave();
+let pset=null, psetDirty=true;
+let flagReached=false, flagY=0, flagAnimTimer=0;
+
+// NES-style background mountains & bushes (static per level)
+let bgDecor=[];
+function genBgDecor(lw){
+  bgDecor=[];
+  for(let x=200;x<lw;x+=300+Math.floor(Math.random()*150)){
+    bgDecor.push({type:'mountain',x,w:90+Math.floor(Math.random()*60),h:60+Math.floor(Math.random()*40)});
+  }
+  for(let x=100;x<lw;x+=250+Math.floor(Math.random()*100)){
+    bgDecor.push({type:'bush',x,w:50+Math.floor(Math.random()*30),h:20+Math.floor(Math.random()*10)});
+  }
+}
+
+loadLevel(level);
+state='title';
+overlay.style.display='flex';
+
+// ---- INPUT ----
+const keys={};
+document.addEventListener('keydown',e=>{
+  keys[e.code]=true;
+  if(['Space','ArrowUp','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
+  if(e.code==='Enter'){
+    if(state==='title'){ if(saveCache) continueGame(); else startGame(); }
+    else if(state==='gameover') startGame();
+    else if(state==='dead') respawn();
+    else if(state==='win') nextLevel();
+    else if(state==='ending') startGame();
+  }
+  if(e.code==='KeyN' && state==='title') startGame();
+});
+document.addEventListener('keyup',e=>{keys[e.code]=false;});
+window.addEventListener('beforeunload',()=>saveProgress(true));
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) saveProgress(true); });
+
+// ---- TOUCH CONTROLS ----
+function setupTouchControls(){
+  function setKey(code, val){ keys[code]=val; }
+
+  // Multi-touch aware button binding - prevents stuck keys
+  function bindBtn(id, code){
+    const el=document.getElementById(id);
+    if(!el) return;
+    const down = e=>{ e.preventDefault(); e.stopPropagation(); setKey(code,true); el.classList.add('pressed'); };
+    const up   = e=>{ e.preventDefault(); e.stopPropagation(); setKey(code,false); el.classList.remove('pressed'); };
+    el.addEventListener('touchstart',  down, {passive:false});
+    el.addEventListener('touchend',    up,   {passive:false});
+    el.addEventListener('touchcancel', up,   {passive:false});
+    // Mouse fallback for desktop testing
+    el.addEventListener('mousedown',  ()=>setKey(code,true));
+    el.addEventListener('mouseup',    ()=>setKey(code,false));
+    el.addEventListener('mouseleave', ()=>setKey(code,false));
+  }
+
+  function bindJump(id){
+    const el=document.getElementById(id);
+    if(!el) return;
+    const down = e=>{
+      e.preventDefault(); e.stopPropagation();
+      setKey('Space',true);
+      el.classList.add('pressed');
+      if(state==='title'){ if(saveCache) continueGame(); else startGame(); }
+      else if(state==='gameover') startGame();
+      else if(state==='dead') respawn();
+      else if(state==='win') nextLevel();
+      else if(state==='ending') startGame();
+    };
+    const up = e=>{
+      e.preventDefault(); e.stopPropagation();
+      setKey('Space',false);
+      el.classList.remove('pressed');
+    };
+    el.addEventListener('touchstart',  down, {passive:false});
+    el.addEventListener('touchend',    up,   {passive:false});
+    el.addEventListener('touchcancel', up,   {passive:false});
+    el.addEventListener('mousedown',  ()=>setKey('Space',true));
+    el.addEventListener('mouseup',    ()=>setKey('Space',false));
+    el.addEventListener('mouseleave', ()=>setKey('Space',false));
+  }
+
+  bindBtn('btn-left',  'ArrowLeft');
+  bindBtn('btn-right', 'ArrowRight');
+  bindJump('btn-jump');
+
+  // Safety net: if all touches lifted, release all movement keys
+  document.addEventListener('touchend', e=>{
+    if(e.touches.length === 0){
+      keys['ArrowLeft']=false;
+      keys['ArrowRight']=false;
+      // Don't release Space here - jump button handles it
+    }
+  }, {passive:true});
+
+  // Tap canvas en pantallas de overlay
+  const canvasEl=document.getElementById('gc');
+  if(canvasEl){
+    canvasEl.addEventListener('touchstart',e=>{
+      if(state==='title'){ e.preventDefault(); if(saveCache) continueGame(); else startGame(); }
+      else if(state==='gameover'){ e.preventDefault(); startGame(); }
+      else if(state==='dead'){ e.preventDefault(); respawn(); }
+      else if(state==='win'){ e.preventDefault(); nextLevel(); }
+      else if(state==='ending'){ e.preventDefault(); startGame(); }
+    },{passive:false});
+  }
+}
+
+// Expose mobileStartGame globally for inline onclick
+window.mobileStartGame = function(){
+  if(saveCache) continueGame(); else startGame();
+};
+
+setupTouchControls();
+
+// Sincronizar HUD mobile automáticamente via MutationObserver
+(function syncHud(){
+  const pairs = [
+    ['h-score','m-score'],['h-coins','m-coins'],
+    ['h-world','m-world'],['h-time','m-time'],['h-lives','m-lives']
+  ];
+  pairs.forEach(([src,dst])=>{
+    const s=document.getElementById(src), d=document.getElementById(dst);
+    if(!s||!d) return;
+    new MutationObserver(()=>{ d.textContent=s.textContent; })
+      .observe(s,{childList:true,characterData:true,subtree:true});
+  });
+})();
+
+function startGame(){
+  if(isTouch) requestFullscreen();
+  clearSave();
+  score=0; coinCount=0; lives=999; level=1;
+  loadLevel(level);
+  state='playing';
+  overlay.style.display='none';
+  startTimer(); startAutosave();
+}
+// Snapshot of the current level so respawn is always the same world
+function respawn(){
+  if(savedLevelData){
+    platforms = JSON.parse(JSON.stringify(savedLevelData.platforms));
+    qBlocks   = savedLevelData.qBlocks.map(b=>({...b,hit:false,bump:0}));
+    coins     = savedLevelData.coins.map(c=>({...c,col:true}));
+    enemies   = savedLevelData.enemies.map(e=>({...e,alive:true}));
+    flagpoleX = savedLevelData.flagpoleX;
+    mapWidth  = savedLevelData.mapWidth;
+    bgDecor   = savedLevelData.bgDecor.slice();
+    camX=0; timeLeft=400+level*5; particles=[]; psetDirty=true;
+    levelCrystals=0; levelGoal=4+level;
+    flagReached=false; flagY=0; flagAnimTimer=0;
+    player={x:2*TILE,y:4*TILE,w:22,h:28,vx:0,vy:0,onGround:false,
+      facingRight:true,jumpPressed:false,dead:false,invincible:0,frame:0,frameTimer:0};
+    hudWorld.textContent=`${level}-1`;
+    hudTime.textContent=timeLeft;
+    hudScore.textContent=String(score).padStart(6,'0');
+    hudCoins.textContent='x'+String(coinCount).padStart(2,'0');
+    hudLives.textContent='x'+String(lives).padStart(2,'0');
+  } else {
+    loadLevel(level);
+  }
+  state='playing';
+  overlay.style.display='none';
+  startTimer(); startAutosave();
+}
+function nextLevel(){
+  level++;
+  if(level>10){
+    clearSave();
+    // Play victory fanfare
+    const fanfare=[523,659,784,1047,1319,1047,1319,1568];
+    fanfare.forEach((f,i)=>playTone(f,'square',0.2,0.22,i*0.12));
+    showGameOver('WIN');
+    return;
+  }
+  loadLevel(level);
+  state='playing';
+  overlay.style.display='none';
+  startTimer(); saveProgress(true); startAutosave();
+}
+function continueGame(){
+  if(isTouch) requestFullscreen();
+  const save=loadSave();
+  if(!save){ startGame(); return; }
+  score=Math.max(0,Number(save.score||0));
+  coinCount=Math.max(0,Number(save.coinCount||0));
+  lives=Math.max(999,Number(save.lives||999));
+  level=Math.min(10,Math.max(1,Number(save.level||1)));
+  loadLevel(level);
+  timeLeft=Math.max(1,Number(save.timeLeft||(400)));
+  hudTime.textContent=timeLeft;
+  state='playing';
+  overlay.style.display='none';
+  startTimer(); startAutosave();
+}
+
+function loadLevel(n){
+  const lvl=makeLevel(n);
+  platforms=lvl.platforms; qBlocks=lvl.qBlocks;
+  coins=lvl.coins; enemies=lvl.enemies;
+  flagpoleX=lvl.flagpoleX; mapWidth=lvl.width;
+  camX=0;
+  timeLeft=400+n*5;
+  particles=[];
+  psetDirty=true;
+  levelCrystals=0;
+  levelGoal=4+n;
+  flagReached=false; flagY=0; flagAnimTimer=0;
+  genBgDecor(lvl.width);
+  player={
+    x:2*TILE, y:4*TILE,
+    w:22, h:28,
+    vx:0, vy:0,
+    onGround:false,
+    facingRight:true,
+    jumpPressed:false,
+    dead:false,
+    invincible:0,
+    frame:0, frameTimer:0,
+  };
+  hudWorld.textContent=`${n}-1`;
+  hudTime.textContent=timeLeft;
+  hudScore.textContent=String(score).padStart(6,'0');
+  hudCoins.textContent='x'+String(coinCount).padStart(2,'0');
+  hudLives.textContent='x'+String(lives).padStart(2,'0');
+  // Snapshot so respawn always replays the exact same level
+  savedLevelData = {
+    platforms: JSON.parse(JSON.stringify(platforms)),
+    qBlocks:   JSON.parse(JSON.stringify(qBlocks)),
+    coins:     JSON.parse(JSON.stringify(coins)),
+    enemies:   JSON.parse(JSON.stringify(enemies)),
+    flagpoleX, mapWidth,
+    bgDecor: bgDecor.slice(),
+  };
+}
+
+function startTimer(){
+  clearInterval(timeInterval);
+  timeInterval=setInterval(()=>{
+    if(state!=='playing') return;
+    timeLeft--;
+    if(timeLeft<=0){ timeLeft=0; killPlayer(); }
+    hudTime.textContent=timeLeft;
+    // Hurry up: when <100, tick faster sound
+    if(timeLeft===100) { for(let i=0;i<3;i++) playTone(440,'square',0.08,0.15,i*0.18); }
+  },1000);
+}
+function startAutosave(){
+  clearInterval(autosaveInterval);
+  autosaveInterval=setInterval(()=>{
+    if(state==='playing'||state==='dead'||state==='win') saveProgress(false);
+  },2000);
+}
+function loadSave(){
+  try{
+    const raw=localStorage.getItem(SAVE_KEY);
+    if(!raw) return null;
+    const p=JSON.parse(raw);
+    if(!p||p.version!==2) return null;
+    return p;
+  }catch(_){return null;}
+}
+function saveProgress(force){
+  if(!force&&state!=='playing') return;
+  try{
+    const payload={version:2,score,coinCount,lives,level,timeLeft,savedAt:Date.now()};
+    localStorage.setItem(SAVE_KEY,JSON.stringify(payload));
+    saveCache=payload;
+  }catch(_){}
+}
+function clearSave(){ try{localStorage.removeItem(SAVE_KEY);}catch(_){} saveCache=null; }
+
+// ---- COLLISION ----
+function getPlatformSet(){
+  const set=new Set();
+  for(const p of platforms) set.add(`${p.x},${p.y}`);
+  for(const b of qBlocks) set.add(`${b.x},${b.y}`);
+  return set;
+}
+function tileAt(px,py,pset){
+  const tx=Math.floor(px/TILE);
+  const ty=Math.floor((H-py-1)/TILE);
+  return pset.has(`${tx},${ty}`);
+}
+function rectCollides(x,y,w,h,pset){
+  const tx1=Math.floor(x/TILE), tx2=Math.floor((x+w-0.001)/TILE);
+  const ty1=Math.floor(y/TILE), ty2=Math.floor((y+h-0.001)/TILE);
+  for(let tx=tx1;tx<=tx2;tx++){
+    for(let ty=ty1;ty<=ty2;ty++){
+      if(!pset.has(`${tx},${ty}`)) continue;
+      const bx=tx*TILE, by=ty*TILE;
+      if(x<bx+TILE&&x+w>bx&&y<by+TILE&&y+h>by) return true;
+    }
+  }
+  return false;
+}
+function aabb(ax,ay,aw,ah,bx,by,bw,bh){
+  return ax<bx+bw&&ax+aw>bx&&ay<by+bh&&ay+ah>by;
+}
+function resolveCollision(obj,pset){
+  obj.vy-=0.5;
+  obj.onGround=false;
+  let remX=obj.vx;
+  while(Math.abs(remX)>0.0001){
+    const stepX=Math.abs(remX)>=1?Math.sign(remX):remX;
+    const nx=obj.x+stepX;
+    if(rectCollides(nx,obj.y,obj.w,obj.h,pset)){
+      const back=stepX>0?-1:1;
+      let guard=0;
+      while(rectCollides(obj.x,obj.y,obj.w,obj.h,pset)&&guard<8){obj.x+=back;guard++;}
+      obj.vx=0; break;
+    }
+    obj.x=nx; remX-=stepX;
+  }
+  let remY=obj.vy;
+  while(Math.abs(remY)>0.0001){
+    const stepY=Math.abs(remY)>=1?Math.sign(remY):remY;
+    const ny=obj.y+stepY;
+    if(rectCollides(obj.x,ny,obj.w,obj.h,pset)){
+      if(stepY<0) obj.onGround=true;
+      const back=stepY>0?-1:1;
+      let guard=0;
+      while(rectCollides(obj.x,obj.y,obj.w,obj.h,pset)&&guard<8){obj.y+=back;guard++;}
+      obj.vy=0; break;
+    }
+    obj.y=ny; remY-=stepY;
+  }
+  if(obj.y<-120) obj.dead=true;
+}
+
+// ---- DRAW HELPERS ----
+
+// Mario NES color palette
+const C = {
+  sky:       '#5c94fc',  // NES sky blue
+  skyHorizon:'#74b0ff',
+  ground:    '#c84c0c',  // NES brown-red ground
+  groundTop: '#e8a840',  // NES tan top
+  groundLine:'#9a3a08',
+  underground:'#c84c0c',
+  brick:     '#d07020',
+  brickDark: '#9a4010',
+  brickMortar:'#f8b800',
+  qBlock:    '#f8b800',
+  qDark:     '#c88000',
+  qMark:     '#ffffff',
+  coin:      '#f8b800',
+  coinShine: '#ffffff',
+  cloud:     '#ffffff',
+  mountain:  '#00a800',  // NES green mountain
+  mountainHi:'#00d800',
+  bush:      '#00a800',
+  flagPole:  '#bbbbbb',
+  flagColor: '#00d800',
+  castle:    '#aaaaaa',
+  castleDark:'#888888',
+  // Player - keep Amelia pink!
+  player:    '#ff3fa4',
+  playerDark:'#ad1457',
+  playerAccent:'#ffd54f',
+  playerSkin:'#ffd6b3',
+  playerHair:'#874D96',
+  playerOutfit:'#111827',
+  // Enemies
+  goomba:    '#a05000',
+  goombaDark:'#5a2800',
+  goombaFoot:'#603000',
+  koopa:     '#00a800',
+  koopaDark: '#006800',
+  koopaShell:'#f8b800',
+  koopaSkin: '#ffd6b3',
+  text:      '#ffffff',
+};
+
+// Pixel character: Amelia - slimmer build
+function drawPixelChar(x,y,facing){
+  const px=x-camX, py=y;
+  const walking=Math.abs(player.vx)>0.6&&player.onGround;
+  const airborne=!player.onGround;
+  const legShift=walking?(Math.floor(Date.now()/110)%2===0?2:-2):0;
+  const armShift=airborne?-3:(walking?(Math.floor(Date.now()/110)%2===0?1:-1):0);
+
+  // Hair (slightly narrower)
+  ctx.fillStyle=C.playerHair;
+  ctx.fillRect(px+4,py+0,13,4);
+  ctx.fillRect(px+3,py+4,3,7);   // left curl
+  ctx.fillRect(px+15,py+4,3,7);  // right curl
+  // Hair highlight
+  ctx.fillStyle='#874D96';
+  ctx.fillRect(px+6,py+1,4,2);
+
+  // Face (narrower: 8px wide)
+  ctx.fillStyle=C.playerSkin;
+  ctx.fillRect(px+6,py+4,9,6);
+  // Eyes
+  ctx.fillStyle='#111827';
+  ctx.fillRect(px+7,py+6,2,2);
+  ctx.fillRect(px+11,py+6,2,2);
+  // Eye shine
+  ctx.fillStyle='#ffffff';
+  ctx.fillRect(px+8,py+6,1,1);
+  ctx.fillRect(px+12,py+6,1,1);
+  // Mouth
+  ctx.fillStyle='#c0392b';
+  ctx.fillRect(px+8,py+9,3,1);
+
+  // Jacket (slimmer: 9px wide, centered)
+  ctx.fillStyle=C.playerOutfit;
+  ctx.fillRect(px+6,py+10,9,5);
+  // Collar detail
+  ctx.fillStyle='#374151';
+  ctx.fillRect(px+9,py+10,2,3);
+
+  // Skirt (slightly flared: 11px)
+  ctx.fillStyle=C.player;
+  ctx.fillRect(px+5,py+15,11,5);
+  ctx.fillStyle=C.playerDark;
+  ctx.fillRect(px+5,py+19,11,1);
+
+  // Belt
+  ctx.fillStyle=C.playerAccent;
+  ctx.fillRect(px+5,py+14,11,2);
+
+  // Arms (slimmer: 3px wide)
+  ctx.fillStyle=C.playerOutfit;
+  if(facing){
+    ctx.fillRect(px+3,py+10+armShift,3,6);
+    ctx.fillRect(px+15,py+10-armShift,3,6);
+    ctx.fillStyle=C.playerSkin;
+    ctx.fillRect(px+3,py+15+armShift,3,2);
+    ctx.fillRect(px+15,py+15-armShift,3,2);
+    // Mic
+    ctx.fillStyle='#e5e7eb';
+    ctx.fillRect(px+17,py+11-armShift,3,3);
+    ctx.fillRect(px+18,py+14-armShift,1,3);
+  } else {
+    ctx.fillRect(px+3,py+10-armShift,3,6);
+    ctx.fillRect(px+15,py+10+armShift,3,6);
+    ctx.fillStyle=C.playerSkin;
+    ctx.fillRect(px+3,py+15-armShift,3,2);
+    ctx.fillRect(px+15,py+15+armShift,3,2);
+    ctx.fillStyle='#e5e7eb';
+    ctx.fillRect(px+1,py+11-armShift,3,3);
+    ctx.fillRect(px+2,py+14-armShift,1,3);
+  }
+
+  // Legs (slimmer: 3px wide)
+  ctx.fillStyle='#1f2937';
+  ctx.fillRect(px+7+legShift,py+20,3,7);
+  ctx.fillRect(px+11-legShift,py+20,3,7);
+  // Boots (slimmer)
+  ctx.fillStyle=C.playerAccent;
+  ctx.fillRect(px+6+legShift,py+26,4,3);
+  ctx.fillRect(px+10-legShift,py+26,4,3);
+  ctx.fillStyle='#b8960c';
+  ctx.fillRect(px+6+legShift,py+28,2,1);
+  ctx.fillRect(px+10-legShift,py+28,2,1);
+}
+
+// Classic NES Goomba
+function drawGoomba(e){
+  const px=e.x-camX;
+  const py=H-e.y-24;
+  const walk=Math.floor(Date.now()/200)%2;
+  if(!e.alive){
+    // Squished
+    ctx.fillStyle=C.goomba;
+    ctx.fillRect(px+2,py+14,18,8);
+    ctx.fillStyle=C.goombaDark;
+    ctx.fillRect(px+4,py+16,5,4);
+    ctx.fillRect(px+13,py+16,5,4);
+    return;
+  }
+  // Body
+  ctx.fillStyle=C.goomba;
+  ctx.fillRect(px+4,py+4,14,12);
+  // Head (bigger, round feel)
+  ctx.fillRect(px+2,py+0,18,8);
+  // Dark top
+  ctx.fillStyle=C.goombaDark;
+  ctx.fillRect(px+2,py+0,18,3);
+  ctx.fillRect(px+2,py+0,3,6);
+  ctx.fillRect(px+17,py+0,3,6);
+  // Eyes - angry NES style
+  ctx.fillStyle='#ffffff';
+  ctx.fillRect(px+5,py+3,4,4);
+  ctx.fillRect(px+13,py+3,4,4);
+  ctx.fillStyle='#000000';
+  ctx.fillRect(px+7,py+4,2,3);
+  ctx.fillRect(px+15,py+4,2,3);
+  // Eyebrows angled
+  ctx.fillStyle=C.goombaDark;
+  ctx.fillRect(px+4,py+2,4,2);
+  ctx.fillRect(px+14,py+2,4,2);
+  // Feet walking
+  ctx.fillStyle=C.goombaFoot;
+  if(walk===0){
+    ctx.fillRect(px+3,py+16,6,5); ctx.fillRect(px+14,py+14,5,3);
+  } else {
+    ctx.fillRect(px+3,py+14,5,3); ctx.fillRect(px+13,py+16,6,5);
+  }
+}
+
+// Classic NES Koopa Troopa (simplified)
+function drawKoopa(e){
+  const px=e.x-camX;
+  const py=H-e.y-30;
+  if(!e.alive) return;
+  const walk=Math.floor(Date.now()/180)%2;
+  // Shell
+  ctx.fillStyle=C.koopaDark;
+  ctx.fillRect(px+4,py+10,16,16);
+  ctx.fillStyle=C.koopa;
+  ctx.fillRect(px+6,py+12,12,12);
+  ctx.fillStyle=C.koopaShell;
+  ctx.fillRect(px+9,py+14,6,8);
+  // Shell pattern
+  ctx.fillStyle=C.koopaDark;
+  ctx.fillRect(px+12,py+14,1,8);
+  ctx.fillRect(px+9,py+18,6,1);
+  // Head
+  ctx.fillStyle=C.koopaSkin;
+  ctx.fillRect(px+7,py+2,10,10);
+  ctx.fillStyle=C.koopaDark;
+  ctx.fillRect(px+10,py+4,3,3); // eye area
+  ctx.fillStyle='#ffffff';
+  ctx.fillRect(px+10,py+4,2,3);
+  ctx.fillStyle='#000000';
+  ctx.fillRect(px+11,py+5,1,2);
+  // Mouth
+  ctx.fillStyle=C.koopaDark;
+  ctx.fillRect(px+8,py+9,2,2);
+  ctx.fillRect(px+14,py+9,2,2);
+  // Feet
+  ctx.fillStyle=C.koopaSkin;
+  if(walk===0){
+    ctx.fillRect(px+4,py+25,5,5); ctx.fillRect(px+15,py+22,5,3);
+  } else {
+    ctx.fillRect(px+4,py+22,5,3); ctx.fillRect(px+14,py+25,5,5);
+  }
+}
+
+function drawEnemy(e){
+  if(!e.alive && e.kind==='koopa') return;
+  if(e.kind==='koopa') drawKoopa(e);
+  else drawGoomba(e);
+}
+
+// Classic NES-style tile drawing
+function drawTile(tx,ty,type){
+  const sx=tx*TILE-camX;
+  const sy=H-(ty+1)*TILE;
+  if(sx<-TILE||sx>W+TILE) return;
+
+  if(type==='ground'){
+    if(ty===0){
+      // Top ground row: NES brown
+      ctx.fillStyle=C.ground;
+      ctx.fillRect(sx,sy,TILE,TILE);
+      // Top green strip
+      ctx.fillStyle=C.groundTop;
+      ctx.fillRect(sx,sy,TILE,8);
+      // Top highlight line
+      ctx.fillStyle='#f8d870';
+      ctx.fillRect(sx,sy,TILE,2);
+      // Dot pattern
+      ctx.fillStyle=C.groundLine;
+      ctx.fillRect(sx+4,sy+12,3,3);
+      ctx.fillRect(sx+16,sy+12,3,3);
+      ctx.fillRect(sx+10,sy+20,3,3);
+      ctx.fillRect(sx+4,sy+24,3,3);
+      ctx.fillRect(sx+22,sy+22,3,3);
+    } else {
+      // Underground ground
+      ctx.fillStyle=C.underground;
+      ctx.fillRect(sx,sy,TILE,TILE);
+      ctx.fillStyle=C.groundLine;
+      ctx.fillRect(sx,sy,TILE,2);
+      ctx.fillRect(sx,sy,2,TILE);
+    }
+  } else if(type==='brick'||type==='platform'){
+    // NES brick - orange/brown with mortar lines
+    ctx.fillStyle=C.brick;
+    ctx.fillRect(sx,sy,TILE,TILE);
+    // Mortar lines (horizontal)
+    ctx.fillStyle=C.brickMortar;
+    ctx.fillRect(sx,sy,TILE,3);
+    ctx.fillRect(sx,sy+TILE-3,TILE,3);
+    ctx.fillRect(sx,sy+TILE/2-1,TILE,2);
+    // Mortar vertical (offset rows)
+    ctx.fillStyle=C.brickMortar;
+    ctx.fillRect(sx,sy+3,3,TILE/2-6);
+    ctx.fillRect(sx+TILE-3,sy+3,3,TILE/2-6);
+    ctx.fillRect(sx+TILE/2-1,sy+TILE/2+1,2,TILE/2-4);
+    // Highlight
+    ctx.fillStyle='#e89050';
+    ctx.fillRect(sx+3,sy+3,TILE-6,3);
+  }
+}
+
+function drawQBlock(b){
+  const sx=b.x*TILE-camX;
+  const bump=b.bump||0;
+  const sy=H-(b.y+1)*TILE-bump;
+  if(sx<-TILE||sx>W+TILE) return;
+  if(b.hit){
+    // Used block - dark gray
+    ctx.fillStyle='#888888';
+    ctx.fillRect(sx,sy,TILE,TILE);
+    ctx.fillStyle='#666666';
+    ctx.fillRect(sx,sy,TILE,3);
+    ctx.fillRect(sx,sy,3,TILE);
+    ctx.fillRect(sx+TILE-3,sy,3,TILE);
+    ctx.fillRect(sx,sy+TILE-3,TILE,3);
+    ctx.fillStyle='#aaaaaa';
+    ctx.fillRect(sx+6,sy+6,TILE-12,TILE-12);
+  } else {
+    // Classic yellow ? block
+    ctx.fillStyle=C.qBlock;
+    ctx.fillRect(sx,sy,TILE,TILE);
+    // Border
+    ctx.fillStyle=C.qDark;
+    ctx.fillRect(sx,sy,TILE,3);
+    ctx.fillRect(sx,sy,3,TILE);
+    ctx.fillRect(sx+TILE-3,sy,3,TILE);
+    ctx.fillRect(sx,sy+TILE-3,TILE,3);
+    // Inner darker
+    ctx.fillStyle='#e8a800';
+    ctx.fillRect(sx+3,sy+3,TILE-6,TILE-6);
+    // ? mark - NES pixel style
+    ctx.fillStyle=C.qMark;
+    // Top of ?
+    ctx.fillRect(sx+10,sy+7,12,3);
+    ctx.fillRect(sx+19,sy+7,3,5);
+    ctx.fillRect(sx+10,sy+12,12,3);
+    ctx.fillRect(sx+10,sy+12,3,3);
+    ctx.fillRect(sx+10,sy+17,6,3);
+    // dot
+    ctx.fillRect(sx+10,sy+22,6,3);
+  }
+}
+
+function drawCoin(c){
+  if(!c.col) return;
+  const sx=c.x*TILE+TILE/2-camX;
+  const sy=H-c.y*TILE-TILE/2;
+  // Spinning coin NES style
+  const t=Date.now()/150+c.x;
+  const w=Math.abs(Math.cos(t))*8+2;
+  ctx.fillStyle=C.coin;
+  ctx.fillRect(sx-w/2,sy-8,w,16);
+  if(w>6){
+    ctx.fillStyle='#ffdd00';
+    ctx.fillRect(sx-w/2+2,sy-6,w-4,12);
+    ctx.fillStyle=C.coinShine;
+    ctx.fillRect(sx-w/2+2,sy-6,2,6);
+  }
+}
+
+// Classic NES flagpole at end of level
+function drawFlagpole(){
+  const sx=flagpoleX-camX;
+  if(sx<-50||sx>W+100) return;
+  // Pole
+  ctx.fillStyle=C.flagPole;
+  ctx.fillRect(sx+TILE/2-2,H-TILE*8,4,TILE*7);
+  // Ball on top
+  ctx.fillStyle='#f8b800';
+  ctx.fillRect(sx+TILE/2-4,H-TILE*8-8,8,8);
+  // Flag (green, slides down when reached)
+  const flagOffset=flagReached?Math.min(flagY,TILE*6):0;
+  ctx.fillStyle=C.flagColor;
+  ctx.fillRect(sx+TILE/2+2,H-TILE*8+2+flagOffset,20,14);
+  ctx.fillStyle='#00ff00';
+  ctx.fillRect(sx+TILE/2+2,H-TILE*8+2+flagOffset,20,4);
+  // Castle at end
+  drawCastle(sx+TILE*1.5);
+}
+
+function drawCastle(sx){
+  if(sx>W+100) return;
+  const base=H-TILE*5;
+  // Main body
+  ctx.fillStyle=C.castle;
+  ctx.fillRect(sx,base,80,TILE*4);
+  // Battlements
+  ctx.fillStyle=C.castle;
+  for(let i=0;i<5;i++){
+    ctx.fillRect(sx+i*16,base-16,(i%2===0?14:0),16);
+  }
+  // Door
+  ctx.fillStyle='#000000';
+  ctx.fillRect(sx+28,base+TILE*2,24,TILE*2);
+  ctx.fillRect(sx+36,base+TILE*1.5,8,TILE*0.6);
+  // Windows
+  ctx.fillStyle='#000000';
+  ctx.fillRect(sx+10,base+TILE,12,12);
+  ctx.fillRect(sx+58,base+TILE,12,12);
+  ctx.fillStyle=C.castleDark;
+  ctx.fillRect(sx,base,80,4);
+}
+
+function drawBackground(){
+  // NES-style sky
+  ctx.fillStyle=C.sky;
+  ctx.fillRect(0,0,W,H);
+
+  // Background mountains (parallax)
+  for(const d of bgDecor){
+    const sx=d.x-camX*0.2;
+    if(sx<-200||sx>W+200) continue;
+    if(d.type==='mountain'){
+      ctx.fillStyle=C.mountain;
+      // Triangle mountain
+      ctx.beginPath();
+      ctx.moveTo(sx, H-TILE*2);
+      ctx.lineTo(sx+d.w/2, H-TILE*2-d.h);
+      ctx.lineTo(sx+d.w, H-TILE*2);
+      ctx.closePath();
+      ctx.fill();
+      // Snow cap
+      ctx.fillStyle='#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(sx+d.w/2, H-TILE*2-d.h);
+      ctx.lineTo(sx+d.w/2-8, H-TILE*2-d.h+14);
+      ctx.lineTo(sx+d.w/2+8, H-TILE*2-d.h+14);
+      ctx.closePath();
+      ctx.fill();
+    } else if(d.type==='bush'){
+      // NES bush: 3 overlapping circles / rects
+      ctx.fillStyle=C.bush;
+      ctx.fillRect(sx,H-TILE*2-d.h+8,d.w,d.h);
+      ctx.fillRect(sx+d.w*0.15,H-TILE*2-d.h,d.w*0.7,d.h*0.6);
+      // Bush highlight
+      ctx.fillStyle=C.mountainHi;
+      ctx.fillRect(sx+4,H-TILE*2-d.h+10,6,4);
+    }
+  }
+
+  // NES-style clouds (white with gray shadow line)
+  for(let i=0;i<7;i++){
+    const offset=(camX*0.3)%(W+200);
+    const cx=((i*160+40)-offset+W+200)%(W+200)-100;
+    const cy=40+(i%3)*30;
+    // Cloud shadow
+    ctx.fillStyle='#ccccff';
+    ctx.fillRect(cx+4,cy+18,44,6);
+    ctx.fillRect(cx+14,cy+10,24,6);
+    // Cloud white
+    ctx.fillStyle=C.cloud;
+    ctx.fillRect(cx,cy+8,48,16);
+    ctx.fillRect(cx+8,cy,32,14);
+    ctx.fillRect(cx+14,cy-4,20,10);
+  }
+}
+
+function drawParticles(){
+  for(let i=particles.length-1;i>=0;i--){
+    const p=particles[i];
+    p.x+=p.vx; p.y+=p.vy; p.vy+=0.15; p.life--;
+    ctx.globalAlpha=p.life/p.maxLife;
+    ctx.fillStyle=p.color;
+    ctx.fillRect(p.x-camX,p.y,p.size,p.size);
+    if(p.life<=0) particles.splice(i,1);
+  }
+  ctx.globalAlpha=1;
+}
+
+function spawnParticles(wx,wy,color,n=6){
+  for(let i=0;i<n;i++){
+    const angle=(Math.PI*2/n)*i;
+    particles.push({
+      x:wx,y:wy,
+      vx:Math.cos(angle)*2.5,
+      vy:Math.sin(angle)*2.5-2,
+      color,size:4,
+      life:28,maxLife:28,
+    });
+  }
+}
+
+// Score popup floaters
+let floaters=[];
+function spawnScore(wx,wy,val){
+  floaters.push({x:wx,y:wy,val,life:40,maxLife:40});
+}
+function drawFloaters(){
+  for(let i=floaters.length-1;i>=0;i--){
+    const f=floaters[i];
+    f.y-=0.8; f.life--;
+    ctx.globalAlpha=f.life/f.maxLife;
+    ctx.fillStyle='#ffffff';
+    ctx.font='bold 10px monospace';
+    ctx.textAlign='center';
+    ctx.fillText(f.val,f.x-camX,f.y);
+    if(f.life<=0) floaters.splice(i,1);
+  }
+  ctx.globalAlpha=1;
+}
+
+// ---- UPDATE ----
+function update(pset){
+  if(state!=='playing') return;
+
+  // Flag animation
+  if(flagReached){
+    flagAnimTimer++;
+    flagY=Math.min(flagAnimTimer*3,TILE*6);
+    // Move player toward flag then stop
+    if(flagAnimTimer<60){
+      player.x+= (flagpoleX+TILE/2 - player.x)*0.15;
+      player.facingRight=true;
+    }
+    if(flagAnimTimer===80){ sfxClear(); }
+    if(flagAnimTimer>120){ showWin(); return; }
+    return;
+  }
+
+  // Player movement - velocidad unificada (sin necesidad de correr)
+  const maxWalk=3.8, maxRun=3.8;
+  const accel=0.28;
+  const frictionGround=0.78;
+  const frictionAir=0.94;
+  const jumpForce=10.4;
+  const runHeld=true; // siempre activo
+  const targetMax=maxWalk;
+
+  if(!player.dead){
+    if(keys['ArrowLeft']){ player.vx-=accel; player.facingRight=false; }
+    else if(keys['ArrowRight']){ player.vx+=accel; player.facingRight=true; }
+    else { player.vx*=(player.onGround?frictionGround:frictionAir); }
+
+    if(player.vx>targetMax) player.vx=targetMax;
+    if(player.vx<-targetMax) player.vx=-targetMax;
+
+    if(keys['Space']&&player.onGround&&!player.jumpPressed){
+      player.vy=jumpForce;
+      player.jumpPressed=true;
+      sfxJump();
+    }
+    if(!keys['Space']&&player.vy>2.8) player.vy=2.8;
+    if(!keys['Space']) player.jumpPressed=false;
+    if(player.invincible>0) player.invincible--;
+  } else {
+    player.vy-=0.5;
+    player.y+=player.vy;
+    player.x+=player.vx;
+    if(player.y<-200){
+      lives--;
+      if(lives<=0){ showGameOver('GAME OVER'); return; }
+      else { showDead(); return; }
+    }
+  }
+
+  const prevY=player.y, prevVy=player.vy;
+  if(!player.dead) resolveCollision(player,pset);
+
+  if(player.x<0) player.x=0;
+  if(player.x+player.w>mapWidth) player.x=mapWidth-player.w;
+  camX=Math.max(0,Math.min(player.x-W/3,mapWidth-W));
+
+  // Q blocks: head bump
+  if(!player.dead){
+    for(const b of qBlocks){
+      if(b.hit) continue;
+      const bLeft=b.x*TILE, bBottom=b.y*TILE;
+      const playerTop=player.y+player.h, prevTop=prevY+player.h;
+      if(player.x<bLeft+TILE-2&&player.x+player.w>bLeft+2&&
+         prevTop<=bBottom&&playerTop>=bBottom-2&&prevVy>0){
+        b.hit=true; b.bump=9;
+        score+=100; coinCount+=1; levelCrystals+=1;
+        spawnParticles(b.x*TILE+TILE/2,H-(bBottom+TILE),C.coin,8);
+        spawnScore(b.x*TILE+TILE/2,H-(bBottom+TILE)-10,'+100');
+        sfxBlock();
+        hudScore.textContent=String(score).padStart(6,'0');
+        hudCoins.textContent='x'+String(coinCount).padStart(2,'0');
+      }
+    }
+  }
+
+  // Coins
+  if(!player.dead){
+    const pcy=player.y+player.h/2;
+    for(const c of coins){
+      if(!c.col) continue;
+      const cx=c.x*TILE+TILE/2, cy=c.y*TILE+TILE/2;
+      if(Math.abs(player.x+player.w/2-cx)<17&&Math.abs(pcy-cy)<22){
+        c.col=false;
+        score+=50; coinCount++; levelCrystals++;
+        spawnParticles(cx,H-cy,C.coin,4);
+        spawnScore(cx,H-cy-12,'+50');
+        sfxCoin();
+        hudScore.textContent=String(score).padStart(6,'0');
+        hudCoins.textContent='x'+String(coinCount).padStart(2,'0');
+      }
+    }
+  }
+
+  // Enemies
+  for(const e of enemies){
+    if(!e.alive) continue;
+    e.x+=e.vx;
+    if((e.minX&&e.x<e.minX)||(e.maxX&&e.x>e.maxX)||e.x<0||e.x>mapWidth-TILE){
+      e.vx*=-1;
+    }
+    // Enemy falls off pits
+    const eTileX=Math.floor(e.x/TILE);
+    const eTileBelow=`${eTileX},${-1}`;
+
+    if(!player.dead&&player.invincible===0){
+      const ex=e.x+3, ey=e.y, ew=18, eh=20;
+      if(aabb(player.x,player.y,player.w,player.h,ex,ey,ew,eh)){
+        // Stomp from above
+        if(player.vy<0&&(player.y+8)>(e.y+eh)){
+          e.alive=false;
+          player.vy=6.5;
+          score+=200;
+          spawnParticles(e.x+11,H-(e.y+8),'#a05000',8);
+          spawnScore(e.x+11,H-(e.y+8)-10,'+200');
+          sfxStomp();
+          hudScore.textContent=String(score).padStart(6,'0');
+        } else {
+          killPlayer();
+        }
+      }
+    }
+  }
+
+  // Q block bump settle
+  for(const b of qBlocks){
+    if(b.bump&&b.bump>0) b.bump=Math.max(0,b.bump-1.8);
+  }
+
+  // Flagpole touch - end of level
+  if(!player.dead&&!flagReached){
+    const fSx=flagpoleX, fSy=TILE;
+    if(aabb(player.x,player.y,player.w,player.h,fSx,fSy,TILE*1.5,H-TILE*3)){
+      flagReached=true;
+      flagAnimTimer=0;
+      score+=500;
+      sfxFlagpole();
+      clearInterval(timeInterval);
+      hudScore.textContent=String(score).padStart(6,'0');
+    }
+  }
+
+  // HUD
+  hudScore.textContent=String(score).padStart(6,'0');
+  hudCoins.textContent='x'+String(coinCount).padStart(2,'0');
+  hudLives.textContent='x'+String(lives).padStart(2,'0');
+}
+
+function killPlayer(){
+  if(player.dead) return;
+  player.dead=true;
+  player.vy=8;
+  sfxDie();
+  clearInterval(timeInterval);
+}
+
+function showDead(){
+  state='dead';
+  overlay.innerHTML=`
+    <div style="color:#ff3fa4;font-size:clamp(12px,4vw,16px);font-family:'Press Start 2P',monospace;text-shadow:2px 2px 0 #000">GAME OVER</div>
+    <div style="color:#fff;font-size:clamp(7px,2vw,9px);font-family:'Press Start 2P',monospace">VIDAS: ${lives}</div>
+    <div class="blink" style="font-family:'Press Start 2P',monospace;font-size:clamp(7px,2vw,9px)">ENTER PARA CONTINUAR</div>
+    <button class="mobile-start-btn" style="display:block;margin-top:8px" onclick="(function(){if(typeof respawn==='function')respawn();})()">▶ CONTINUAR</button>`;
+  overlay.style.display='flex';
+}
+
+function showWin(){
+  state='win';
+  clearInterval(timeInterval);
+  const bonus=timeLeft*10;
+  score+=bonus;
+  hudScore.textContent=String(score).padStart(6,'0');
+  overlay.innerHTML=`
+    <div style="color:#f8b800;font-size:clamp(10px,3.5vw,14px);font-family:'Press Start 2P',monospace;text-shadow:2px 2px 0 #000">¡MUNDO ${level} CLEAR!</div>
+    <div style="color:#fff;font-size:clamp(6px,2vw,8px);font-family:'Press Start 2P',monospace">BONUS TIEMPO: +${bonus}</div>
+    ${level<1
+      ?`<div class="blink" style="font-family:'Press Start 2P',monospace;font-size:clamp(7px,2vw,9px)">ENTER → MUNDO ${level+1}</div>`
+      :`<div style="color:#f8b800;font-size:clamp(7px,2vw,9px);font-family:'Press Start 2P',monospace;animation:blink 0.8s step-end infinite">¡COMPLETASTE EL JUEGO!</div>`
+    }
+    <button class="mobile-start-btn" style="display:block;margin-top:8px" onclick="(function(){if(typeof nextLevel==='function')nextLevel();})()">▶ SIGUIENTE</button>`;
+  overlay.style.display='flex';
+}
+
+function showGameOver(msg){
+  if(msg==='WIN'){
+    // Launch the epic K-pop ending!
+    clearSave();
+    state='ending';
+    overlay.style.display='none';
+    endingTimer=0;
+    return;
+  }
+  state='gameover';
+  clearInterval(timeInterval);
+  clearInterval(autosaveInterval);
+  clearSave();
+  overlay.innerHTML=`
+    <div style="color:#ffffff;font-size:clamp(12px,4vw,16px);font-family:'Press Start 2P',monospace;text-shadow:2px 2px 0 #c84c0c">${msg}</div>
+    <div style="color:#fff;font-size:clamp(7px,2vw,9px);font-family:'Press Start 2P',monospace">SCORE: ${String(score).padStart(6,'0')}</div>
+    <div class="blink" style="font-family:'Press Start 2P',monospace;font-size:clamp(7px,2vw,9px)">ENTER PARA REINICIAR</div>
+    <button class="mobile-start-btn" style="display:block;margin-top:8px" onclick="(function(){if(typeof startGame==='function')startGame();})()">▶ REINICIAR</button>`;
+  overlay.style.display='flex';
+}
+
+// ---- EPIC K-POP ENDING ----
+endParticles = [];
+
+// 4 girls: Zoey (blue/teal), Rumy (purple/yellow jacket), Mira (pink/coral), Amelia (the heroine!)
+const KGIRLS = [
+  {
+    // ZOEY - blue/teal vibes, dark hair with blue highlights
+    color:'#00c8e0', dark:'#0090a8', hair:'#1a1a2e', hairHi:'#00c8e0',
+    jacket:'#1a3a5c', jacketHi:'#2255aa', skin:'#f0c8a0',
+    skirt:'#00c8e0', belt:'#ffffff', boot:'#1a3a5c', bootHi:'#2255aa',
+    accent:'#ffffff', name:'ZOEY', star:'★'
+  },
+  {
+    // RUMY - purple hair, yellow/orange jacket (signature look from image)
+    color:'#ffaa00', dark:'#cc7700', hair:'#9955dd', hairHi:'#cc88ff',
+    jacket:'#ffaa00', jacketHi:'#ffcc44', skin:'#f5c8a0',
+    skirt:'#cc5500', belt:'#ffffff', boot:'#331166', bootHi:'#6633aa',
+    accent:'#ff88ff', name:'RUMI', star:'♪'
+  },
+  {
+    // MIRA - pink/coral, blonde hair, bright and energetic
+    color:'#ff5599', dark:'#cc2255', hair:'#D738FC', hairHi:'#ffffff',
+    jacket:'#ff5599', jacketHi:'#ff88bb', skin:'#fad5b0',
+    skirt:'#ff3377', belt:'#ffdd00', boot:'#cc2255', bootHi:'#ff5599',
+    accent:'#ffff88', name:'MIRA', star:'✦'
+  },
+  {
+    // AMELIA - the star of the game! pink K-pop idol
+    color:'#ff3fa4', dark:'#ad1457', hair:'#ff5db2', hairHi:'#ff88cc',
+    jacket:'#111827', jacketHi:'#374151', skin:'#ffd6b3',
+    skirt:'#ff3fa4', belt:'#ffd54f', boot:'#ffd54f', bootHi:'#fff4b2',
+    accent:'#ffd54f', name:'AMELIA', star:'♥', special:true
+  },
+];
+
+// Draw a single K-pop dancer at position (px, py) with dance frame & color
+function drawKGirl(px, py, g, frame, scale=1){
+  const s = scale;
+  const f = frame % 4;
+
+  const bodyBob = [0, -3*s, 0, -2*s][f];
+  const armLUp  = [0,  8*s, 4*s, 2*s][f];
+  const armRUp  = [4*s, 2*s, 0,  8*s][f];
+  const legLOut = [0,  4*s, 0, -4*s][f];
+  const legROut = [0, -4*s, 0,  4*s][f];
+
+  const bx = px, by = py + bodyBob;
+  function r(x,y,w,h){ ctx.fillRect(Math.round(bx+x*s), Math.round(by+y*s), Math.max(1,Math.round(w*s)), Math.max(1,Math.round(h*s))); }
+
+  // Hair
+  ctx.fillStyle = g.hair;
+  r(3, 0, 13, 5); r(2, 5, 3, 8); r(14, 5, 3, 8);
+  ctx.fillStyle = g.hairHi;
+  r(5, 1, 5, 2);
+
+  // Face
+  ctx.fillStyle = g.skin;
+  r(5, 5, 9, 6);
+  ctx.fillStyle = '#111';
+  r(6, 7, 2, 2); r(10, 7, 2, 2);
+  ctx.fillStyle = '#fff';
+  r(7, 7, 1, 1); r(11, 7, 1, 1);
+  ctx.fillStyle = '#c0392b';
+  r(7, 10, 4, 1);
+  ctx.fillStyle = '#ffb3c6';
+  ctx.globalAlpha = 0.5;
+  r(5, 9, 2, 2); r(11, 9, 2, 2);
+  ctx.globalAlpha = 1;
+
+  // Jacket
+  ctx.fillStyle = g.jacket;
+  r(5, 11, 9, 5);
+  ctx.fillStyle = g.jacketHi;
+  r(5, 11, 9, 2);
+  ctx.fillStyle = g.accent;
+  r(8, 13, 3, 2);
+
+  // Skirt
+  ctx.fillStyle = g.skirt;
+  r(3, 16, 13, 6);
+  ctx.fillStyle = g.dark;
+  r(3, 21, 13, 1);
+  ctx.fillStyle = g.belt;
+  r(4, 15, 11, 2);
+
+  // Arms
+  ctx.fillStyle = g.jacket;
+  r(2, 11 - armLUp, 3, 7 + armLUp*0.4);
+  ctx.fillStyle = g.skin;
+  r(2, 17 - armLUp, 3, 2);
+  ctx.fillStyle = g.jacket;
+  r(14, 11 - armRUp, 3, 7 + armRUp*0.4);
+  ctx.fillStyle = g.skin;
+  r(14, 17 - armRUp, 3, 2);
+  if(f===1 || f===3){
+    ctx.fillStyle = '#e5e7eb';
+    r(16, 11 - armRUp, 3, 3);
+    r(17, 14 - armRUp, 1, 4);
+  }
+
+  // Legs + boots
+  ctx.fillStyle = '#1f2937';
+  r(6 + legLOut, 22, 3, 6); r(10 + legROut, 22, 3, 6);
+  ctx.fillStyle = g.boot;
+  r(5 + legLOut, 27, 4, 3); r(9 + legROut, 27, 4, 3);
+  ctx.fillStyle = g.bootHi;
+  r(5 + legLOut, 27, 2, 1); r(9 + legROut, 27, 2, 1);
+
+  // Name tag
+  const ns = Math.round(7*s);
+  ctx.font = `bold ${ns}px monospace`;
+  ctx.textAlign = 'center';
+  if(g.special){
+    ctx.shadowColor = g.color; ctx.shadowBlur = 10;
+    ctx.fillStyle = g.color;
+    ctx.fillText(g.name + ' ' + g.star, bx + 9*s, by + 38*s);
+    ctx.shadowBlur = 0;
+  } else {
+    ctx.fillStyle = g.color;
+    ctx.fillText(g.name, bx + 9*s, by + 38*s);
+  }
+}
+
+// Sparkle/confetti particles for ending
+function spawnEndParticles(){
+  const colors = ['#ff3fa4','#f8b800','#a855f7','#06b6d4','#22c55e','#fff','#ff88cc'];
+  for(let i=0;i<6;i++){
+    endParticles.push({
+      x: Math.random()*W,
+      y: -10,
+      vx: (Math.random()-0.5)*3,
+      vy: 1.5+Math.random()*2,
+      color: colors[Math.floor(Math.random()*colors.length)],
+      size: 4+Math.random()*6,
+      rot: Math.random()*Math.PI*2,
+      rotV: (Math.random()-0.5)*0.2,
+      life: 120+Math.floor(Math.random()*60),
+      maxLife: 180,
+      shape: Math.random()<0.5?'rect':'star',
+    });
+  }
+}
+
+function drawEndParticles(){
+  for(let i=endParticles.length-1;i>=0;i--){
+    const p=endParticles[i];
+    p.x+=p.vx; p.y+=p.vy; p.rot+=p.rotV; p.life--;
+    ctx.globalAlpha=Math.min(1,p.life/40);
+    ctx.fillStyle=p.color;
+    ctx.save();
+    ctx.translate(p.x,p.y);
+    ctx.rotate(p.rot);
+    if(p.shape==='star'){
+      // Simple 4-point star
+      ctx.fillRect(-p.size/4,-p.size/2,p.size/2,p.size);
+      ctx.fillRect(-p.size/2,-p.size/4,p.size,p.size/2);
+    } else {
+      ctx.fillRect(-p.size/2,-p.size/2,p.size,p.size);
+    }
+    ctx.restore();
+    if(p.life<=0||p.y>H+20) endParticles.splice(i,1);
+  }
+  ctx.globalAlpha=1;
+}
+
+// Scrolling light beams for stage effect
+function drawStageBeams(t){
+  for(let i=0;i<6;i++){
+    const angle = (i/6)*Math.PI + Math.sin(t*0.3+i)*0.4;
+    const cx = W/2;
+    const cy = H*0.15;
+    ctx.save();
+    ctx.globalAlpha=0.08+0.04*Math.sin(t+i);
+    ctx.fillStyle=['#ff3fa4','#f8b800','#a855f7','#06b6d4','#22c55e','#ff88cc'][i];
+    ctx.beginPath();
+    ctx.moveTo(cx,cy);
+    const bx1=cx+Math.cos(angle-0.15)*600;
+    const by1=cy+Math.sin(angle-0.15)*600;
+    const bx2=cx+Math.cos(angle+0.15)*600;
+    const by2=cy+Math.sin(angle+0.15)*600;
+    ctx.lineTo(bx1,by1);
+    ctx.lineTo(bx2,by2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawEnding(){
+  const t = endingTimer / 60; // time in seconds
+
+  // Phase 1 (0-2s): Black with stars fading in
+  // Phase 2 (2-5s): Stage appears, girls slide in
+  // Phase 3 (5+): Full dance loop
+
+  // Background: dark stage
+  const bgAlpha = Math.min(1, t/0.5);
+  ctx.fillStyle='#050014';
+  ctx.fillRect(0,0,W,H);
+
+  // Stage floor gradient
+  ctx.globalAlpha=bgAlpha;
+  const floorGrad=ctx.createLinearGradient(0,H*0.55,0,H);
+  floorGrad.addColorStop(0,'#1a0030');
+  floorGrad.addColorStop(1,'#000005');
+  ctx.fillStyle=floorGrad;
+  ctx.fillRect(0,H*0.55,W,H*0.45);
+  ctx.globalAlpha=1;
+
+  // Floor reflection line
+  if(t>1){
+    const ra=Math.min(1,(t-1));
+    ctx.globalAlpha=ra*0.5;
+    ctx.fillStyle='#ff3fa4';
+    ctx.fillRect(0,H*0.78,W,2);
+    ctx.globalAlpha=1;
+  }
+
+  // Spotlights
+  if(t>1){
+    drawStageBeams(t);
+  }
+
+  // Stars twinkling in bg
+  if(t>0.3){
+    const sa=Math.min(1,(t-0.3)/0.5);
+    ctx.globalAlpha=sa;
+    for(let i=0;i<40;i++){
+      const sx=((i*173)%W);
+      const sy=((i*97)%(H*0.5));
+      const twinkle=0.5+0.5*Math.sin(t*3+i);
+      ctx.globalAlpha=sa*twinkle*0.8;
+      ctx.fillStyle='#ffffff';
+      ctx.fillRect(sx,sy,2,2);
+    }
+    ctx.globalAlpha=1;
+  }
+
+  // Confetti spawning
+  if(t>2 && endingTimer%4===0) spawnEndParticles();
+  drawEndParticles();
+
+  // Big title slide-in
+  if(t>1.2){
+    const ta=Math.min(1,(t-1.2)/0.6);
+    const ty=ta<1? -60+(60*ta*ta*(3-2*ta)) : 0;
+    ctx.globalAlpha=ta;
+    // Title glow
+    ctx.shadowColor='#ff3fa4';
+    ctx.shadowBlur=20;
+    ctx.fillStyle='#ffffff';
+    ctx.font="bold 22px 'Press Start 2P', monospace";
+    ctx.textAlign='center';
+    ctx.fillText('¡FELICITACIONES!', W/2, 48+ty);
+    ctx.shadowBlur=0;
+    ctx.globalAlpha=1;
+  }
+
+  // Subtitle
+  if(t>1.8){
+    const ta=Math.min(1,(t-1.8)/0.5);
+    ctx.globalAlpha=ta;
+    ctx.fillStyle='#f8b800';
+    ctx.font="bold 10px 'Press Start 2P', monospace";
+    ctx.textAlign='center';
+    ctx.fillText('¡AMELIA COMPLETÓ LOS 10 MUNDOS!', W/2, 75);
+    ctx.globalAlpha=1;
+  }
+
+  // Love message
+  if(t>2.2){
+    const ta=Math.min(1,(t-2.2)/0.5);
+    const pulse=1+0.05*Math.sin(t*4);
+    ctx.globalAlpha=ta;
+    ctx.save();
+    ctx.translate(W/2, 98);
+    ctx.scale(pulse,pulse);
+    ctx.fillStyle='#ff88cc';
+    ctx.font="8px 'Press Start 2P', monospace";
+    ctx.textAlign='center';
+    ctx.fillText('★ PAPÁ Y MAMÁ TE AMAN ♥ ★', 0, 0);
+    ctx.restore();
+    ctx.globalAlpha=1;
+  }
+
+  // K-pop girls dancing - slide in one by one (4 girls, spread wide)
+  if(t>2.5){
+    // 4 girls spread across the full canvas
+    const positions = [60, 230, 430, 590]; // x centers for Zoey, Rumi, Mira, Amelia
+    const scale = 3.0;
+    const girlW = 19 * scale; // sprite width
+    const baseY = H * 0.75 - 30 * scale;
+    const danceFrame = Math.floor(endingTimer / 14) % 4;
+
+    for(let i=0;i<KGIRLS.length;i++){
+      const slideDelay = 2.5 + i * 0.22;
+      const ta = Math.min(1,(t - slideDelay) / 0.45);
+      if(ta <= 0) continue;
+      const ease = ta < 1 ? ta*ta*(3-2*ta) : 1;
+      const slideY = (1 - ease) * 160;
+      const gFrame = (danceFrame + i) % 4;
+      const gx = positions[i] - girlW / 2;
+      const gy = baseY + slideY;
+
+      ctx.globalAlpha = ta;
+      drawKGirl(gx, gy, KGIRLS[i], gFrame, scale);
+      ctx.globalAlpha = 1;
+
+      // Amelia (last girl) gets a special speech bubble with love message
+      if(i === 3 && ta >= 1 && t > 4.0){
+        const bubbleAlpha = Math.min(1,(t - 4.0) / 0.5);
+        const bx = gx + girlW / 2;
+        const by = gy - 10;
+        const pulse = 1 + 0.03 * Math.sin(t * 5);
+        ctx.globalAlpha = bubbleAlpha;
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.scale(pulse, pulse);
+        // Bubble background
+        ctx.fillStyle = '#ff3fa4';
+        ctx.beginPath();
+        ctx.roundRect(-72, -42, 144, 36, 10);
+        ctx.fill();
+        // Bubble tail (pointing down toward Amelia)
+        ctx.beginPath();
+        ctx.moveTo(-8, -6); ctx.lineTo(8, -6); ctx.lineTo(0, 8);
+        ctx.closePath();
+        ctx.fill();
+        // Bubble text
+        ctx.fillStyle = '#ffffff';
+        ctx.font = "bold 7px 'Press Start 2P', monospace";
+        ctx.textAlign = 'center';
+        ctx.fillText('PAPÁ Y MAMÁ', 0, -24);
+        ctx.fillText('TE AMAN ♥', 0, -10);
+        ctx.restore();
+        ctx.globalAlpha = 1;
+      }
+    }
+  }
+
+  // Score display
+  if(t>4.8){
+    const ta=Math.min(1,(t-4.8)/0.5);
+    ctx.globalAlpha=ta;
+    ctx.fillStyle='#ffffff';
+    ctx.font="9px 'Press Start 2P', monospace";
+    ctx.textAlign='center';
+    ctx.fillText(`PUNTAJE FINAL: ${String(score).padStart(6,'0')}`, W/2, H-38);
+    ctx.globalAlpha=1;
+  }
+
+  // Restart prompt
+  if(t>5.5){
+    const blink=Math.floor(t*1.5)%2===0;
+    if(blink){
+      ctx.fillStyle='#ffffff';
+      ctx.font="8px 'Press Start 2P', monospace";
+      ctx.textAlign='center';
+      ctx.fillText('ENTER PARA JUGAR DE NUEVO', W/2, H-18);
+    }
+  }
+
+  endingTimer++;
+}
+
+// ---- MAIN LOOP ----
+let lastTime = 0;
+const TARGET_FPS = 60;
+const FRAME_MS = 1000 / TARGET_FPS;
+
+function loop(timestamp){
+  const elapsed = timestamp - lastTime;
+  // Skip frame if too soon (caps at 60fps on 90/120Hz screens)
+  if(elapsed < FRAME_MS - 1){
+    requestAnimationFrame(loop);
+    return;
+  }
+  lastTime = timestamp;
+  // Ending state - full canvas K-pop show
+  if(state==='ending'){
+    drawEnding();
+    requestAnimationFrame(loop);
+    return;
+  }
+
+  if(state==='playing'||state==='dead'||state==='title'||state==='win'){
+    if(!platforms||!qBlocks||!coins||!enemies||!player) loadLevel(level);
+    if(!pset||psetDirty){ pset=getPlatformSet(); psetDirty=false; }
+
+    drawBackground();
+
+    // Tiles
+    for(const p of (platforms||[])) drawTile(p.x,p.y,p.type);
+    for(const b of (qBlocks||[])) drawQBlock(b);
+    for(const c of (coins||[])) drawCoin(c);
+    drawFlagpole();
+
+    // Enemies
+    for(const e of (enemies||[])) drawEnemy(e);
+
+    // Player
+    if(state==='playing'||state==='dead'){
+      const py=H-player.y-player.h;
+      if(!(player.invincible>0&&Math.floor(Date.now()/80)%2===0)){
+        drawPixelChar(player.x,py,player.facingRight);
+      }
+    }
+
+    drawParticles();
+    drawFloaters();
+
+    // Crystals needed indicator (NES style)
+    if(state==='playing'&&!player.dead&&!flagReached){
+      if(levelCrystals<levelGoal){
+        ctx.fillStyle='#000000';
+        ctx.fillRect(4,4,220,18);
+        ctx.fillStyle='#f8b800';
+        ctx.font='8px monospace';
+        ctx.textAlign='left';
+        ctx.fillText(`CRISTALES: ${levelCrystals}/${levelGoal}  META: BANDERA`,8,16);
+      } else {
+        ctx.fillStyle='#000000';
+        ctx.fillRect(4,4,170,18);
+        ctx.fillStyle='#00d800';
+        ctx.font='8px monospace';
+        ctx.textAlign='left';
+        ctx.fillText('★ LLEGA A LA BANDERA! ★',8,16);
+      }
+    }
+
+    update(pset);
+  }
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
+
+if(saveCache){
+  saveNote.textContent='Hay progreso guardado. ENTER continúa, N reinicia.';
+} else {
+  saveNote.textContent='Autoguardado activo en este navegador.';
+}
+
+})();
+</script>
+</body>
+</html>
